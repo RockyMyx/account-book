@@ -63,7 +63,8 @@ model Category {
   name      String // 科目名（Excel 原文：工资薪金、房贷/房租、衣食住行……）
   icon      String? // 图标（前端图标名）
   direction String // income | expense
-  @@unique([name])
+  // 同名可跨方向共存（如支出"礼金"=随份子出去，收入"礼金"=收红包）
+  @@unique([name, direction])
   // 板块标签（Excel 利润表口径）：
   // income 侧：fixed 固定收入 | variable 浮动收入
   // expense 侧：rigid 刚性固定支出 | flexible 日常弹性支出 | earmark 应急备用金计提

@@ -54,7 +54,7 @@ CREATE TABLE `Category` (
     `isBuiltin` BOOLEAN NOT NULL DEFAULT false,
 
     INDEX `Category_direction_tag_idx`(`direction`, `tag`),
-    UNIQUE INDEX `Category_name_key`(`name`),
+    UNIQUE INDEX `Category_name_direction_key`(`name`, `direction`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

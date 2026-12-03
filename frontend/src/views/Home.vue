@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { showToast } from 'vant'
 import api from '../api'
 import VoiceInput from '../components/VoiceInput.vue'
+import { useAppStore } from '../stores/app'
 
 // 明细首页：顶部月度汇总卡 + 按日分组的流水列表 + 语音记账入口
 const month = ref(new Date().toISOString().slice(0, 7))
@@ -67,6 +68,51 @@ async function delTx(id: string) {
     showToast(e.response?.data?.message || '删除失败')
   }
 }
+
+// ---------- 已入账流水编辑（改金额/分类）----------
+const store = useAppStore()
+const showEdit = ref(false)
+const editForm = ref<{ id: string; amount: string; categoryName: string; categoryId: string; direction: string }>({
+  id: '', amount: '0', categoryName: '', categoryId: '', direction: 'expense',
+})
+const editCats = computed(() =>
+  editForm.value.direction === 'income' ? store.incomeCategories : store.expenseCategories,
+)
+
+async function openEdit(t: any) {
+  if (!store.categories.length) await store.loadCategories()
+  editForm.value = {
+    id: t.id,
+    amount: String(t.amount),
+    categoryName: t.category?.name || '',
+    categoryId: t.categoryId || '',
+    direction: t.type === 'income' || t.type === 'invest_income' ? 'income' : 'expense',
+  }
+  showEdit.value = true
+}
+
+function pickEditCat(c: any) {
+  editForm.value.categoryId = c.id
+  editForm.value.categoryName = c.name
+}
+
+async function saveEdit() {
+  const f = editForm.value
+  const amount = Number(f.amount)
+  if (!(amount > 0)) return showToast('金额需大于 0')
+  if (!f.categoryId) return showToast('请选择分类')
+  try {
+    await api.put(`/transactions/${f.id}`, {
+      amount,
+      categoryId: f.categoryId,
+    })
+    showToast('已更新')
+    showEdit.value = false
+    await load()
+  } catch (e: any) {
+    showToast(e.response?.data?.message || '更新失败')
+  }
+}
 </script>
 
 <template>
@@ -107,7 +153,7 @@ async function delTx(id: string) {
         </span>
       </div>
       <van-swipe-cell v-for="t in byDay[d]" :key="t.id">
-        <div class="tx-row">
+        <div class="tx-row" @click="openEdit(t)">
           <div class="tx-icon" :class="t.type === 'income' || t.type === 'invest_income' ? 'in' : 'out'">
             <van-icon :name="t.category?.icon || 'bill-o'" />
           </div>
@@ -136,6 +182,36 @@ async function delTx(id: string) {
         @confirm="(opt: any) => { month = opt.value || opt.text; showPicker = false; load() }"
         @cancel="showPicker = false"
       />
+    </van-popup>
+
+    <!-- 已入账流水编辑：改金额 / 分类 -->
+    <van-popup v-model:show="showEdit" position="bottom" round :style="{ maxHeight: '80%' }">
+      <div class="edit-popup">
+        <h4 style="margin: 2px 0 12px">修改这笔账</h4>
+        <van-field
+          v-model="editForm.amount"
+          type="number"
+          label="金额"
+          placeholder="输入金额"
+          :min="0"
+        />
+        <div class="edit-label">分类</div>
+        <div class="edit-cats">
+          <div
+            v-for="c in editCats"
+            :key="c.id"
+            class="edit-cat"
+            :class="{ on: editForm.categoryId === c.id }"
+            @click="pickEditCat(c)"
+          >
+            <span>{{ c.name }}</span>
+          </div>
+        </div>
+        <div class="edit-actions">
+          <van-button plain round @click="showEdit = false">取消</van-button>
+          <van-button type="primary" round @click="saveEdit">保存</van-button>
+        </div>
+      </div>
     </van-popup>
 
     <!-- 悬浮语音按钮（明细页快捷入口；中央＋号仍走手动记一笔） -->
@@ -184,9 +260,47 @@ async function delTx(id: string) {
 .day-sum {
   font-size: 12px;
 }
+.edit-popup {
+  padding: 16px 16px 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.edit-label {
+  font-size: 13px;
+  color: var(--ab-text-2);
+  margin: 14px 0 8px;
+}
+.edit-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.edit-cat {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--ab-bg);
+  font-size: 13px;
+  color: var(--ab-text-2);
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.edit-cat.on {
+  color: var(--ab-primary);
+  background: var(--ab-primary-light);
+  border-color: var(--ab-primary);
+}
+.edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.edit-actions .van-button {
+  flex: 1;
+}
 .tx-row {
   display: flex;
   align-items: center;
+  cursor: pointer;
   background: #fff;
   padding: 10px 14px;
   border-bottom: 1px solid var(--ab-border);

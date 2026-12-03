@@ -11,7 +11,8 @@
     "start:prod": "node scripts/run-with-db-url.js node dist/main.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "node scripts/run-with-db-url.js npx prisma migrate dev",
-    "prisma:deploy": "node scripts/run-with-db-url.js npx prisma migrate deploy"
+    "prisma:deploy": "node scripts/run-with-db-url.js npx prisma migrate deploy",
+    "prisma:seed": "node scripts/run-with-db-url.js npx ts-node prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.22",

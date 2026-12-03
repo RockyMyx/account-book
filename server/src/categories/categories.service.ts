@@ -20,8 +20,10 @@ export class CategoriesService {
     tag: string;
     icon?: string;
   }) {
-    const exists = await this.prisma.category.findUnique({ where: { name: data.name } });
-    if (exists) throw new BadRequestException('科目名已存在');
+    const exists = await this.prisma.category.findFirst({
+      where: { name: data.name, direction: data.direction },
+    });
+    if (exists) throw new BadRequestException('该方向下科目名已存在');
     return this.prisma.category.create({ data: { ...data, isBuiltin: false } });
   }
 
@@ -33,8 +35,10 @@ export class CategoriesService {
     const cat = await this.prisma.category.findUnique({ where: { id } });
     if (!cat) throw new NotFoundException('科目不存在');
     if (data.name && data.name !== cat.name) {
-      const dup = await this.prisma.category.findUnique({ where: { name: data.name } });
-      if (dup) throw new BadRequestException('科目名已存在');
+      const dup = await this.prisma.category.findFirst({
+        where: { name: data.name, direction: cat.direction },
+      });
+      if (dup) throw new BadRequestException('该方向下科目名已存在');
     }
     return this.prisma.category.update({ where: { id }, data });
   }

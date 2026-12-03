@@ -139,9 +139,46 @@ function inputNewCat(idx: number) {
   }
 }
 
-async function confirmApply() {
+// 新建分类确认弹层：needCreate 的条目要先让用户确认分类名
+const pendingNewCats = ref(false)
+const newCatDrafts = ref<Array<{ idx: number; name: string; note: string }>>([])
+
+function openNewCatDialog() {
+  const drafts = items.value
+    .map((it, idx) => ({ idx, it }))
+    .filter(({ it }) => !it.removed && it.amount > 0 && it.needCreate)
+    .map(({ idx, it }) => ({ idx, name: it.categoryName, note: it.note }))
+  if (drafts.length) {
+    newCatDrafts.value = drafts
+    pendingNewCats.value = true
+  } else {
+    doApply()
+  }
+}
+
+function confirmNewCats() {
+  for (const d of newCatDrafts.value) {
+    const name = d.name.trim()
+    if (!name) continue
+    items.value[d.idx].categoryName = name
+    items.value[d.idx].needCreate = false
+    // 名称若命中已有分类，直接复用其 id，避免重复新建
+    const pool = items.value[d.idx].type === 'income' ? store.incomeCategories : store.expenseCategories
+    const hit = pool.find((c: any) => c.name === name)
+    if (hit) items.value[d.idx].categoryId = hit.id
+  }
+  pendingNewCats.value = false
+  doApply()
+}
+
+function confirmApply() {
   const live = items.value.filter((it) => !it.removed && it.amount > 0)
   if (!live.length) return showToast('没有可入账的条目')
+  openNewCatDialog()
+}
+
+async function doApply() {
+  const live = items.value.filter((it) => !it.removed && it.amount > 0)
   loading.value = true
   try {
     const { data } = await api.post('/voice/apply', {
@@ -174,6 +211,8 @@ function close() {
   transcript.value = ''
   textInput.value = ''
   parseError.value = ''
+  pendingNewCats.value = false
+  newCatDrafts.value = []
 }
 </script>
 
@@ -312,6 +351,35 @@ function close() {
           确认记入（{{ items.filter((x) => !x.removed).length }} 笔）
         </van-button>
       </template>
+    </div>
+  </van-popup>
+
+  <!-- 新建分类确认：匹配不到预置分类时，让用户确认/修改分类名 -->
+  <van-popup
+    :show="pendingNewCats"
+    @update:show="pendingNewCats = $event"
+    position="bottom"
+    round
+    :style="{ maxHeight: '80%' }"
+    :close-on-click-overlay="false"
+  >
+    <div class="newcat-popup">
+      <h4 style="margin: 2px 0 6px">确认新分类</h4>
+      <p class="nc-tip">下面几笔没匹配到现有分类，确认后按这个名字入账并新建分类。</p>
+      <div v-for="d in newCatDrafts" :key="d.idx" class="nc-row">
+        <div class="nc-note">{{ d.note || '未备注' }} · {{ items[d.idx].amount.toFixed(2) }} 元</div>
+        <van-field
+          v-model="d.name"
+          label="分类名"
+          placeholder="输入分类名"
+          maxlength="12"
+          class="nc-field"
+        />
+      </div>
+      <div class="nc-actions">
+        <van-button plain round @click="pendingNewCats = false">返回修改</van-button>
+        <van-button type="primary" round :loading="loading" @click="confirmNewCats">确定入账</van-button>
+      </div>
     </div>
   </van-popup>
 </template>
@@ -479,5 +547,40 @@ h4 {
 }
 .cp-item.new {
   color: var(--ab-primary);
+}
+
+/* 新建分类确认弹层 */
+.newcat-popup {
+  padding: 16px 16px 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.nc-tip {
+  font-size: 12px;
+  color: var(--ab-text-3);
+  margin: 0 0 12px;
+}
+.nc-row {
+  background: var(--ab-bg);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.nc-note {
+  font-size: 12px;
+  color: var(--ab-text-2);
+  margin-bottom: 4px;
+}
+.nc-field {
+  padding: 6px 0;
+  background: transparent;
+}
+.nc-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.nc-actions .van-button {
+  flex: 1;
 }
 </style>
