@@ -4,8 +4,8 @@ import { showConfirmDialog, showToast } from 'vant'
 import api from '../api'
 import { useAppStore } from '../stores/app'
 
-// 分类管理：只显示记账过程中用户自建的分类（随记账增加而增长）
-// Excel 预置科目是统计口径/语音归类的系统底座，不在此展示、不参与管理
+// 分类管理：显示所有分类（预置 + 自建）
+// 预置分类同样可改名、可删除；删除时后端会检查是否已有流水引用
 const store = useAppStore()
 const showNew = ref(false)
 const newForm = ref({ name: '', direction: 'expense', tag: 'flexible' })
@@ -31,8 +31,6 @@ onMounted(() => {
 const groups = computed(() => {
   const g: Record<string, typeof store.categories> = {}
   for (const c of store.categories) {
-    // 隐藏 Excel 预置科目：它们是系统底座，不是用户管理的分类
-    if (c.isBuiltin) continue
     const key = `${c.direction}:${c.tag}`
     ;(g[key] = g[key] || []).push(c)
   }
@@ -75,9 +73,8 @@ async function renameCat(c: any) {
 }
 
 async function removeCat(c: any) {
-  if (c.isBuiltin) return showToast('预置科目不可删除')
   try {
-    await showConfirmDialog({ title: '删除分类', message: `删除"${c.name}"？有流水的分类无法删除。` })
+    await showConfirmDialog({ title: '删除分类', message: `删除"${c.name}"？已有流水的分类无法删除。` })
     await api.delete(`/categories/${c.id}`)
     store.categories = store.categories.filter((x) => x.id !== c.id)
     showToast('已删除')
@@ -112,8 +109,8 @@ async function moveCat(c: any, dir: -1 | 1) {
 
     <div v-if="!groups.length" class="ab-card empty-cats">
       <van-icon name="apps-o" size="34" color="#c9cdd4" />
-      <p>还没有自定义分类</p>
-      <span>预置科目是系统统计口径，不在这里显示；记一笔时新建的分类会自动出现在这里。</span>
+      <p>还没有分类</p>
+      <span>预置分类和记账时新建的分类都会显示在这里。已有流水的分类不能删除。</span>
     </div>
 
     <div v-for="[key, list] in groups" :key="key" class="ab-card">
@@ -133,7 +130,7 @@ async function moveCat(c: any, dir: -1 | 1) {
         </div>
         <template #right>
           <van-button square type="primary" text="改名" @click="renameCat(c)" />
-          <van-button square type="danger" text="删除" :disabled="c.isBuiltin" @click="removeCat(c)" />
+          <van-button square type="danger" text="删除" @click="removeCat(c)" />
         </template>
       </van-swipe-cell>
     </div>

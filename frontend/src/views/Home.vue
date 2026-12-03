@@ -80,7 +80,14 @@ const editCats = computed(() =>
 )
 
 async function openEdit(t: any) {
-  if (!store.categories.length) await store.loadCategories()
+  // 分类加载失败不应阻断弹窗：用户仍可只改金额，或稍后重试选分类
+  if (!store.categories.length) {
+    try {
+      await store.loadCategories()
+    } catch (e) {
+      showToast('分类加载失败，可先修改金额')
+    }
+  }
   editForm.value = {
     id: t.id,
     amount: String(t.amount),
@@ -169,6 +176,7 @@ async function saveEdit() {
           <div class="tx-amt ab-num" :class="t.type === 'income' || t.type === 'invest_income' ? 'ab-in' : 'ab-out'">
             {{ t.type === 'income' || t.type === 'invest_income' ? '+' : '−' }}{{ fmt(t.amount) }}
           </div>
+          <van-icon name="edit" class="tx-edit" @click.stop="openEdit(t)" />
         </div>
         <template #right>
           <van-button square type="danger" text="删除" class="del-btn" @click="delTx(t.id)" />
@@ -340,6 +348,13 @@ async function saveEdit() {
 }
 .tx-amt {
   font-size: 16px;
+}
+.tx-edit {
+  margin-left: 10px;
+  padding: 6px 2px;
+  font-size: 15px;
+  color: var(--ab-text-3);
+  flex-shrink: 0;
 }
 .del-btn {
   height: 100%;

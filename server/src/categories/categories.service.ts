@@ -43,18 +43,18 @@ export class CategoriesService {
     return this.prisma.category.update({ where: { id }, data });
   }
 
-  // 删除：预置科目不可删；有流水的科目软性拒绝（历史数据要保持可读）
+  // 删除：只要没有被未删除的流水引用即可删（预置分类同样允许）
   async remove(id: string) {
     const cat = await this.prisma.category.findUnique({ where: { id } });
     if (!cat) throw new NotFoundException('科目不存在');
-    if (cat.isBuiltin) throw new BadRequestException('预置科目不可删除');
 
+    // 外键约束要求：只要有任何流水（含软删除）引用，就不能硬删分类。
     const usedCount = await this.prisma.transaction.count({
-      where: { categoryId: id, deletedAt: null },
+      where: { categoryId: id },
     });
     if (usedCount > 0) {
       throw new BadRequestException(
-        `该科目还有 ${usedCount} 笔流水，请先处理流水后再删除`,
+        `该科目已有 ${usedCount} 笔流水记录，不能删除`,
       );
     }
     await this.prisma.category.delete({ where: { id } });
