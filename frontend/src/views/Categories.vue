@@ -58,17 +58,47 @@ async function createCat() {
   }
 }
 
-async function renameCat(c: any) {
-  const input = prompt('修改分类名', c.name)
-  if (input === null) return
-  const name = input.trim()
-  if (!name || name === c.name) return
+// 编辑分类：与流水编辑一致的底部弹窗（改名称、图标）
+const showEdit = ref(false)
+const editForm = ref<{ id: string; name: string; icon: string; direction: string }>({
+  id: '', name: '', icon: '', direction: 'expense',
+})
+
+// 备选图标（Vant 图标名）：覆盖常见记账场景
+const iconOptions = [
+  'bill-o', 'shopping-cart-o', 'cart-o', 'bag-o', 'gift-o', 'gift-card-o',
+  'fork-o', 'restaurant-o', 'coffee-tavern-o', 'hotel-o', 'home-o',
+  'logistics', 'car-o', 'bicycle', 'flight-o', 'train-o', 'location-o',
+  'phone-o', 'chat-o',   'tv-o', 'music-o', 'game-o', 'book-o', 'study-o',
+  'growth', 'chart-trending-o', 'balance-o', 'coins', 'gold-coin-o',
+  'medical', 'first-aid-kit', 'baby-o', 'smile-o', 'star-o', 'flower-o',
+]
+
+function openEdit(c: any) {
+  editForm.value = {
+    id: c.id, name: c.name, icon: c.icon || '', direction: c.direction,
+  }
+  showEdit.value = true
+}
+
+async function saveEdit() {
+  const f = editForm.value
+  const name = f.name.trim()
+  if (!name) return showToast('名称不能为空')
   try {
-    await api.put(`/categories/${c.id}`, { name })
-    c.name = name
-    showToast('已改名')
+    await api.put(`/categories/${f.id}`, {
+      name,
+      icon: f.icon || undefined,
+    })
+    const c = store.categories.find((x) => x.id === f.id)
+    if (c) {
+      c.name = name
+      c.icon = f.icon
+    }
+    showToast('已保存')
+    showEdit.value = false
   } catch (e: any) {
-    showToast(e.response?.data?.message || '改名失败')
+    showToast(e.response?.data?.message || '保存失败')
   }
 }
 
@@ -129,7 +159,7 @@ async function moveCat(c: any, dir: -1 | 1) {
           </span>
         </div>
         <template #right>
-          <van-button square type="primary" text="改名" @click="renameCat(c)" />
+          <van-button square type="primary" text="编辑" @click="openEdit(c)" />
           <van-button square type="danger" text="删除" @click="removeCat(c)" />
         </template>
       </van-swipe-cell>
@@ -170,6 +200,30 @@ async function moveCat(c: any, dir: -1 | 1) {
         </van-field>
       </div>
     </van-dialog>
+
+    <!-- 编辑分类弹层：名称/图标 -->
+    <van-popup v-model:show="showEdit" position="bottom" round :style="{ maxHeight: '80%' }">
+      <div class="edit-popup">
+        <h4 style="margin: 2px 0 12px">编辑分类</h4>
+        <van-field v-model="editForm.name" label="名称" placeholder="分类名称" maxlength="20" />
+        <div class="edit-label">图标</div>
+        <div class="icon-grid">
+          <div
+            v-for="ic in iconOptions"
+            :key="ic"
+            class="icon-cell"
+            :class="{ on: editForm.icon === ic }"
+            @click="editForm.icon = editForm.icon === ic ? '' : ic"
+          >
+            <van-icon :name="ic" />
+          </div>
+        </div>
+        <div class="edit-actions">
+          <van-button plain round @click="showEdit = false">取消</van-button>
+          <van-button type="primary" round @click="saveEdit">保存</van-button>
+        </div>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -228,5 +282,45 @@ async function moveCat(c: any, dir: -1 | 1) {
 }
 .add-area {
   padding: 12px;
+}
+.edit-popup {
+  padding: 16px 16px 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.edit-label {
+  font-size: 13px;
+  color: var(--ab-text-2);
+  margin: 14px 0 8px;
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+}
+.icon-cell {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ab-bg);
+  font-size: 20px;
+  color: var(--ab-text-2);
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.icon-cell.on {
+  color: var(--ab-primary);
+  background: var(--ab-primary-light);
+  border-color: var(--ab-primary);
+}
+.edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.edit-actions .van-button {
+  flex: 1;
 }
 </style>

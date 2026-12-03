@@ -60,7 +60,20 @@ function weekday(d: string) {
   return '周' + '日一二三四五六'[new Date(d + 'T00:00:00').getDay()]
 }
 
+// 左滑单元格句柄：点击右侧按钮后收起，避免停留在展开状态
+const swipes = new Map<string, any>()
+function setSwipe(id: string, el: any) {
+  if (el) swipes.set(id, el)
+  else swipes.delete(id)
+}
+
+function editTx(t: any) {
+  swipes.get(t.id)?.close()
+  openEdit(t)
+}
+
 async function delTx(id: string) {
+  swipes.get(id)?.close()
   try {
     await api.delete(`/transactions/${id}`)
     await load()
@@ -159,8 +172,8 @@ async function saveEdit() {
           <span v-if="dayOut(d)" class="ab-out" style="margin-left: 8px">−{{ fmt(dayOut(d)) }}</span>
         </span>
       </div>
-      <van-swipe-cell v-for="t in byDay[d]" :key="t.id">
-        <div class="tx-row" @click="openEdit(t)">
+      <van-swipe-cell v-for="t in byDay[d]" :key="t.id" :ref="(el: any) => setSwipe(t.id, el)">
+        <div class="tx-row" @click="editTx(t)">
           <div class="tx-icon" :class="t.type === 'income' || t.type === 'invest_income' ? 'in' : 'out'">
             <van-icon :name="t.category?.icon || 'bill-o'" />
           </div>
@@ -176,9 +189,9 @@ async function saveEdit() {
           <div class="tx-amt ab-num" :class="t.type === 'income' || t.type === 'invest_income' ? 'ab-in' : 'ab-out'">
             {{ t.type === 'income' || t.type === 'invest_income' ? '+' : '−' }}{{ fmt(t.amount) }}
           </div>
-          <van-icon name="edit" class="tx-edit" @click.stop="openEdit(t)" />
         </div>
         <template #right>
+          <van-button square type="primary" text="编辑" @click="editTx(t)" />
           <van-button square type="danger" text="删除" class="del-btn" @click="delTx(t.id)" />
         </template>
       </van-swipe-cell>
@@ -348,13 +361,6 @@ async function saveEdit() {
 }
 .tx-amt {
   font-size: 16px;
-}
-.tx-edit {
-  margin-left: 10px;
-  padding: 6px 2px;
-  font-size: 15px;
-  color: var(--ab-text-3);
-  flex-shrink: 0;
 }
 .del-btn {
   height: 100%;
