@@ -36,7 +36,16 @@ async function bootstrap() {
   const frontDist = resolve(process.cwd(), '..', 'frontend', 'dist');
   const servingFrontend = isProd && existsSync(frontDist);
   if (servingFrontend) {
-    app.useStaticAssets(frontDist, { maxAge: '1h' });
+    app.useStaticAssets(frontDist, {
+      maxAge: '1h',
+      // index.html 决定浏览器加载哪个 hash 的 JS/CSS，绝不能缓存。
+      // 否则重新部署后浏览器仍引用旧资源，新功能要等缓存过期才出现。
+      setHeaders: (res, path) => {
+        if (path.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        }
+      },
+    });
 
     // 只给前端路由回退 index.html，不碰 /api，也不影响 Nest 的 404
     // 新增加前端页面时，需要同步把 path 加进这个列表
@@ -51,7 +60,10 @@ async function bootstrap() {
     ];
     app.getHttpAdapter().getInstance().get(
       spaPaths,
-      (_req: any, res: any) => res.sendFile(join(frontDist, 'index.html')),
+      (_req: any, res: any) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.sendFile(join(frontDist, 'index.html'));
+      },
     );
   }
 
